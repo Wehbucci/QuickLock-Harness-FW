@@ -79,6 +79,7 @@ extern enum IMU_COMMANDS   imu_command;      /* Owned by IMU Task             */
 
 extern const uint32_t ALARM_WAKE_BIT;
 extern const uint32_t ALARM_CHIRP_BIT;
+extern const uint32_t ALARM_DOUBLE_CHIRP_BIT;
 extern const uint32_t SECURITY_BLE_BIT;
 extern const uint32_t SECURITY_BELT_DETECTION_BIT;
 extern const uint32_t SECURITY_IMU_BIT;
@@ -92,6 +93,7 @@ extern const uint32_t SECURITY_TIER3_TIMER_BIT;
 /* ------------------------------------------------------------------ */
 
 void request_chirp(void);
+void request_double_chirp(void);
 void wake_up_alarm_task(void);
 void wake_up_led_task(void);
 void wake_up_imu_task(void);

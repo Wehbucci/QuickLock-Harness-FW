@@ -48,6 +48,7 @@ static void security_disarm(void)
 
     if (prev_security_state == SECURITY_ARMED_QUIET || prev_security_state == SECURITY_ARMED_TIER2 || prev_security_state == SECURITY_ARMED_TIER3) {
         wake_up_led_task();
+        request_double_chirp();
     }
 
     /* Disarm cancels any pending tier escalation timers */

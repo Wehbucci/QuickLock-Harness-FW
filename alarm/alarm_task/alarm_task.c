@@ -33,6 +33,20 @@ QL_LOG_TAG("alarm");
 
 #define CHIRP_DUTY 300
 #define CHIRP_MS 100
+#define CHIRP_GAP_MS 80   /* silence between the two tones of a double chirp */
+
+/* Emit a single chirp tone: buzzer on for CHIRP_MS, then off. Caller is
+ * responsible for the state guard and for leaving BOOST_EN low. */
+static void emit_chirp(void)
+{
+    ledc_set_duty(LEDC_MODE, LEDC_CHANNEL, CHIRP_DUTY);
+    ledc_update_duty(LEDC_MODE, LEDC_CHANNEL);
+
+    vTaskDelay(pdMS_TO_TICKS(CHIRP_MS));
+
+    ledc_set_duty(LEDC_MODE, LEDC_CHANNEL, 0);
+    ledc_update_duty(LEDC_MODE, LEDC_CHANNEL);
+}
 
 void alarm_task_init(void)
 {
@@ -75,15 +89,17 @@ void alarm_task(void *arg)
     QL_LOGI("task started on core %d", xPortGetCoreID());
 
     /* Notification Bits */
-    /* Bits 31-2 | Bit 1         | Bit 0           */
-    /* Unused    | Chirp request | General wake up */
+    /* Bits 31-3 | Bit 2                | Bit 1         | Bit 0           */
+    /* Unused    | Double chirp request | Chirp request | General wake up */
 
     uint32_t notification_value;
     bool chirp_requested = false;
+    bool double_chirp_requested = false;
     while (1) {
         xTaskNotifyWait(0, 0xFFFFFFFF, &notification_value, portMAX_DELAY);
         QL_LOGI("woke up; notification=0x%08x", (unsigned)notification_value);
         chirp_requested = notification_value & ALARM_CHIRP_BIT;
+        double_chirp_requested = notification_value & ALARM_DOUBLE_CHIRP_BIT;
 
         if (security_state == SECURITY_DISARMED || security_state == SECURITY_ARMED_QUIET) {
             /* Alarm off */
@@ -122,25 +138,18 @@ void alarm_task(void *arg)
             QL_LOGW("unknown security_state %d", (int)security_state);
         }
 
-        if (chirp_requested && (security_state == SECURITY_DISARMED || security_state == SECURITY_ARMED_QUIET)) {
-            /* Chirp alarm */
+        if ((chirp_requested || double_chirp_requested) &&
+            (security_state == SECURITY_DISARMED || security_state == SECURITY_ARMED_QUIET)) {
+            /* Chirp alarm. A double chirp adds a second tone after a short gap;
+             * if both were requested in one wake, the double takes precedence. */
             gpio_set_level(BOOST_EN_GPIO, 0);
 
-            ledc_set_duty(LEDC_MODE,
-                          LEDC_CHANNEL,
-                          CHIRP_DUTY);
+            emit_chirp();
 
-            ledc_update_duty(LEDC_MODE,
-                             LEDC_CHANNEL);
-
-            vTaskDelay(pdMS_TO_TICKS(CHIRP_MS));
-
-            ledc_set_duty(LEDC_MODE,
-                          LEDC_CHANNEL,
-                          0);
-
-            ledc_update_duty(LEDC_MODE,
-                             LEDC_CHANNEL);
+            if (double_chirp_requested) {
+                vTaskDelay(pdMS_TO_TICKS(CHIRP_GAP_MS));
+                emit_chirp();
+            }
         }
     }
 }
