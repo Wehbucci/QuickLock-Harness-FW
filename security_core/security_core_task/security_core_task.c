@@ -49,6 +49,9 @@ static void security_disarm(void)
     if (prev_security_state == SECURITY_ARMED_QUIET || prev_security_state == SECURITY_ARMED_TIER2 || prev_security_state == SECURITY_ARMED_TIER3) {
         wake_up_led_task();
         request_double_chirp();
+    } else if (prev_security_state == SECURITY_DISARMED) {
+        /* Behaviour if the user disarms while already disarmed */
+        request_double_chirp();
     }
 
     /* Disarm cancels any pending tier escalation timers */
@@ -67,9 +70,13 @@ static void security_armed_quiet(void)
 
     if (prev_security_state == SECURITY_DISARMED) {
         // TODO: Wake up Belt Detection task
+        QL_LOGI("Waking up IMU Task");
         wake_up_imu_task();
         request_chirp();
         wake_up_led_task();
+    } else if (prev_security_state == SECURITY_ARMED_QUIET) {
+        /* Behaviour if the user ARMs while already ARMED */
+        request_chirp();
     }
 
     wake_up_alarm_task();
