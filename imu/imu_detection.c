@@ -2,11 +2,10 @@
 
 #include <inttypes.h>
 #include <math.h>
-#include <stdio.h>
 
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
-#include "esp_log.h"
+#include "ql_log.h"
 
 #include "imu_hal.h"
 #include "imu_ring_buffer.h"
@@ -15,7 +14,7 @@
 #include "globals.h"
 #include "common_config.h"
 
-static const char *TAG = "imu_detection";
+QL_LOG_TAG("imu_detection");
 
 /* F3 translational-motion trigger: N of the last 100 samples over a |a|-1g
  * threshold. TRIGGER_SAMPLE_COUNT is deliberately low (not "most of the
@@ -142,7 +141,7 @@ void imu_detection_task(void *arg)
             /* Disarmed: idle instead of sampling. Blocks here until
              * something calls xTaskNotifyGive() on this task. */
             if (entering_disarmed) {
-                ESP_LOGI(TAG, "disarmed, idling");
+                QL_LOGI("disarmed, idling");
             }
             imu_ring_buffer_init(&buf);
             /* The unit can be moved arbitrarily while we're not sampling, so
@@ -152,7 +151,7 @@ void imu_detection_task(void *arg)
             continue;
         }
         if (leaving_disarmed) {
-            ESP_LOGI(TAG, "armed, resuming sampling");
+            QL_LOGI("armed, resuming sampling");
         }
 
         if (!imu_hal_wait_for_data_ready(pdMS_TO_TICKS(50))) {
@@ -183,12 +182,12 @@ void imu_detection_task(void *arg)
         if (++sample_num >= PRINT_EVERY_N_SAMPLES) {
             sample_num = 0;
 #if IMU_DATA_PRINT_ENABLED
-            printf("accel [g]: x=%5.2f y=%5.2f z=%5.2f | mag=%4.2f | over_trig=%2" PRIu32 "/100 "
-                   "| gyro [dps]: x=%6.1f y=%6.1f z=%6.1f "
-                   "| tilt=%5.1f deg%s | security_state=%d\n",
-                   sample.accel_x_g, sample.accel_y_g, sample.accel_z_g, mag, over_trig,
-                   sample.gyro_x_dps, sample.gyro_y_dps, sample.gyro_z_dps,
-                   tilt_deg, imu_tilt_filter_reference_locked(&tilt) ? "" : " (ref settling)", (int)state);
+            QL_LOGI("accel [g]: x=%5.2f y=%5.2f z=%5.2f | mag=%4.2f | over_trig=%2" PRIu32 "/100 "
+                    "| gyro [dps]: x=%6.1f y=%6.1f z=%6.1f "
+                    "| tilt=%5.1f deg%s | security_state=%d",
+                    sample.accel_x_g, sample.accel_y_g, sample.accel_z_g, mag, over_trig,
+                    sample.gyro_x_dps, sample.gyro_y_dps, sample.gyro_z_dps,
+                    tilt_deg, imu_tilt_filter_reference_locked(&tilt) ? "" : " (ref settling)", (int)state);
 #endif
         }
 
@@ -199,7 +198,7 @@ void imu_detection_task(void *arg)
                  * the filter's 0.5 s time constant already guarantees this
                  * is a real attitude change, not vibration. Immediate
                  * QUIET -> TIER2, no windowing. */
-                ESP_LOGW(TAG, "tilt trigger: %.1f deg from armed reference (> %.0f deg)",
+                QL_LOGW("tilt trigger: %.1f deg from armed reference (> %.0f deg)",
                          tilt_deg, TILT_TRIGGER_DEG);
                 send_imu_command(IMU_QUIET_TO_TIER2);
             } else if (motion_trig) {
@@ -221,7 +220,7 @@ void imu_detection_task(void *arg)
              * slower path already logged deferred evidence. Its own
              * walk_reported one-shot prevents duplicate sends. */
             if (!walk_reported && imu_walk_detector_update(&walk, accel_norm)) {
-                ESP_LOGW(TAG, "walk-away trigger: %" PRIu32 " steps at walking cadence -> TIER3",
+                QL_LOGW("walk-away trigger: %" PRIu32 " steps at walking cadence -> TIER3",
                          imu_walk_detector_step_count(&walk));
                 send_imu_command(IMU_TIER2_TO_TIER3);
                 walk_reported = true;
@@ -263,7 +262,7 @@ void imu_detection_task(void *arg)
                         float tilt_change_deg = imu_tilt_angle_deg(imu_tilt_filter_get_direction(&tilt),
                                                                      tier2_tilt_baseline);
                         if (tilt_change_deg > TILT_TRIGGER_DEG) {
-                            ESP_LOGW(TAG, "tier2 tilt-change trigger: %.1f deg since blind window (> %.0f deg)",
+                            QL_LOGW("tier2 tilt-change trigger: %.1f deg since blind window (> %.0f deg)",
                                      tilt_change_deg, TILT_TRIGGER_DEG);
                             send_imu_command(IMU_TIER2_MOVEMENT_SUSTAINED);
                             tier2_sustained_reported = true;

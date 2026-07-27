@@ -8,6 +8,9 @@
  */
 
 #include "globals.h"
+#include "ql_log.h"
+
+QL_LOG_TAG("globals");
 
 /* Global task handles (populated by main.c at task-creation time). */
 TaskHandle_t led_task_handle;
@@ -62,6 +65,8 @@ void wake_up_imu_task(void)
      * guard it rather than let a normal arm crash the harness. */
     if (imu_task_handle != NULL) {
         xTaskNotifyGive(imu_task_handle);
+    } else {
+        QL_LOGE("Unable to wake up IMU task: imu_task_handle is NULL");
     }
 }
 

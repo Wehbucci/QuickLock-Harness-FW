@@ -3,9 +3,9 @@
 #include "driver/i2c_master.h"
 #include "driver/gpio.h"
 #include "freertos/semphr.h"
-#include "esp_log.h"
+#include "ql_log.h"
 
-static const char *TAG = "imu_hal";
+QL_LOG_TAG("imu_hal");
 
 /* ---- MPU-6050 register map (RM-MPU-6000A-00) ---- */
 #define MPU6050_I2C_ADDR         0x68
@@ -139,7 +139,7 @@ esp_err_t imu_hal_init(void)
 {
     esp_err_t err = init_i2c_bus();
     if (err != ESP_OK) {
-        ESP_LOGE(TAG, "I2C bus init failed: %s", esp_err_to_name(err));
+        QL_LOGE("I2C bus init failed: %s", esp_err_to_name(err));
         return err;
     }
 
@@ -150,27 +150,27 @@ esp_err_t imu_hal_init(void)
     uint8_t reg = REG_WHO_AM_I;
     err = i2c_master_transmit_receive(s_dev_handle, &reg, 1, &who_am_i, 1, 1000);
     if (err != ESP_OK) {
-        ESP_LOGE(TAG, "MPU6050 not responding on I2C: %s", esp_err_to_name(err));
+        QL_LOGE("MPU6050 not responding on I2C: %s", esp_err_to_name(err));
         return err;
     }
     if (who_am_i != MPU6050_I2C_ADDR) {
-        ESP_LOGW(TAG, "Unexpected WHO_AM_I=0x%02X (expected 0x%02X); continuing anyway",
+        QL_LOGW("Unexpected WHO_AM_I=0x%02X (expected 0x%02X); continuing anyway",
                  who_am_i, MPU6050_I2C_ADDR);
     }
 
     err = init_mpu6050_registers();
     if (err != ESP_OK) {
-        ESP_LOGE(TAG, "MPU6050 register config failed: %s", esp_err_to_name(err));
+        QL_LOGE("MPU6050 register config failed: %s", esp_err_to_name(err));
         return err;
     }
 
     err = init_interrupt_gpio();
     if (err != ESP_OK) {
-        ESP_LOGE(TAG, "INT GPIO setup failed: %s", esp_err_to_name(err));
+        QL_LOGE("INT GPIO setup failed: %s", esp_err_to_name(err));
         return err;
     }
 
-    ESP_LOGI(TAG, "MPU6050 ready (100 Hz, +/-4g, +/-500dps, INT on GPIO%d)", IMU_HAL_INT_GPIO);
+    QL_LOGI("MPU6050 ready (100 Hz, +/-4g, +/-500dps, INT on GPIO%d)", IMU_HAL_INT_GPIO);
     return ESP_OK;
 }
 
@@ -213,11 +213,11 @@ bool imu_hal_self_test(void)
     uint8_t reg = REG_WHO_AM_I;
     esp_err_t err = i2c_master_transmit_receive(s_dev_handle, &reg, 1, &who_am_i, 1, 1000);
     if (err != ESP_OK) {
-        ESP_LOGE(TAG, "self-test: MPU6050 not responding on I2C: %s", esp_err_to_name(err));
+        QL_LOGE("self-test: MPU6050 not responding on I2C: %s", esp_err_to_name(err));
         return false;
     }
     if (who_am_i != MPU6050_I2C_ADDR) {
-        ESP_LOGW(TAG, "self-test: unexpected WHO_AM_I=0x%02X (expected 0x%02X); continuing anyway",
+        QL_LOGW("self-test: unexpected WHO_AM_I=0x%02X (expected 0x%02X); continuing anyway",
                  who_am_i, MPU6050_I2C_ADDR);
     }
 
@@ -230,7 +230,7 @@ bool imu_hal_self_test(void)
      * power, and re-wakes/reconfigures one that did. */
     err = init_mpu6050_registers();
     if (err != ESP_OK) {
-        ESP_LOGE(TAG, "self-test: MPU6050 re-configure failed: %s", esp_err_to_name(err));
+        QL_LOGE("self-test: MPU6050 re-configure failed: %s", esp_err_to_name(err));
         return false;
     }
     return true;
