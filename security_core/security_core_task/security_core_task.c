@@ -48,6 +48,10 @@ static void security_disarm(void)
 
     if (prev_security_state == SECURITY_ARMED_QUIET || prev_security_state == SECURITY_ARMED_TIER2 || prev_security_state == SECURITY_ARMED_TIER3) {
         wake_up_led_task();
+        request_double_chirp();
+    } else if (prev_security_state == SECURITY_DISARMED) {
+        /* Behaviour if the user disarms while already disarmed */
+        request_double_chirp();
     }
 
     /* Disarm cancels any pending tier escalation timers */
@@ -66,9 +70,13 @@ static void security_armed_quiet(void)
 
     if (prev_security_state == SECURITY_DISARMED) {
         // TODO: Wake up Belt Detection task
+        QL_LOGI("Waking up IMU Task");
         wake_up_imu_task();
         request_chirp();
         wake_up_led_task();
+    } else if (prev_security_state == SECURITY_ARMED_QUIET) {
+        /* Behaviour if the user ARMs while already ARMED */
+        request_chirp();
     }
 
     wake_up_alarm_task();
@@ -118,10 +126,10 @@ static void security_tier3(void)
 static bool arm_test(void)
 {
     bool imu_ok = imu_hal_self_test();
-    // TODO: check other subsystems (belt detection, battery, BLE link)
-    bool all_ok = imu_ok;
+    bool belt_ok = (belt_state == BELT_CLOSED);
+    // TODO: check other subsystems (battery, BLE link)
 
-    if (!all_ok) {
+    if (!imu_ok) {
 #if DEBUG_MODE
         QL_LOGW("IMU self-test failed; arming anyway (DEBUG_MODE=1, degraded motion detection)");
 #else
@@ -129,10 +137,18 @@ static bool arm_test(void)
 #endif
     }
 
+    if (!belt_ok) {
+#if DEBUG_MODE
+        QL_LOGW("belt not closed (state %d); arming anyway (DEBUG_MODE=1)", (int)belt_state);
+#else
+        QL_LOGE("belt not closed (state %d); refusing to arm (DEBUG_MODE=0)", (int)belt_state);
+#endif
+    }
+
 #if DEBUG_MODE
     return true;
 #else
-    return all_ok;
+    return imu_ok && belt_ok;
 #endif
 }
 

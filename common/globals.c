@@ -26,6 +26,7 @@ enum IMU_COMMANDS   imu_command    = IMU_NO_COMMAND;      /* Owned by IMU Detect
 /* Notification bit constants. */
 const uint32_t ALARM_WAKE_BIT              = 1UL;
 const uint32_t ALARM_CHIRP_BIT             = 1UL << 1;
+const uint32_t ALARM_DOUBLE_CHIRP_BIT      = 1UL << 2;
 const uint32_t SECURITY_BLE_BIT            = 1UL << 1;
 const uint32_t SECURITY_BELT_DETECTION_BIT = 1UL << 2;
 const uint32_t SECURITY_IMU_BIT            = 1UL << 3;
@@ -36,6 +37,11 @@ const uint32_t SECURITY_TIER3_TIMER_BIT    = 1UL << 5;
 void request_chirp(void)
 {
     xTaskNotify(alarm_task_handle, ALARM_CHIRP_BIT, eSetBits);
+}
+
+void request_double_chirp(void)
+{
+    xTaskNotify(alarm_task_handle, ALARM_DOUBLE_CHIRP_BIT, eSetBits);
 }
 
 void wake_up_alarm_task(void)
